@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نظام الصلاحيات المرتبط بـ Google Sheets</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #f4f6f9;
+}
+
+.container {
+    display: flex;
+}
+
+.sidebar {
+    width: 260px;
+    background: #1e1e2f;
+    color: #fff;
+    padding: 15px;
+}
+
+.sidebar select {
+    width: 100%;
+    padding: 10px;
+}
+
+.main {
+    flex: 1;
+    padding: 20px;
+}
+
+.section {
+    background: #fff;
+    margin-bottom: 15px;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+.item {
+    background: #f1f1f1;
+    margin: 5px;
+    padding: 8px;
+    border-radius: 6px;
+    display: inline-block;
+}
+
+button {
+    margin: 3px;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="sidebar">
+    <h3>الرتب</h3>
+    <select id="roleSelect" onchange="loadData()"></select>
+    <br><br>
+    <button onclick="addRole()">➕ إضافة رتبة</button>
+</div>
+
+<div class="main">
+    <h2>الشاشات</h2>
+    <button onclick="addScreen()">➕ إضافة شاشة</button>
+    <div id="content"></div>
+</div>
+
+</div>
+
+<script>
+
+const API_URL = "https://script.google.com/macros/s/AKfycbzMquXt2GpKFdKFohbCVkZAaj6ZB4T2ro7jpsCa3UOVBTVfxCVAURUqxl9Agchl1RA/exec";
+
+let data = {};
+
+// 🔵 جلب البيانات من Google Sheets
+function fetchData() {
+    fetch(API_URL)
+    .then(res => res.json())
+    .then(rows => {
+        data = {};
+
+        rows.forEach(row => {
+            if (!data[row.role]) data[row.role] = {};
+            if (!data[row.role][row.screen]) data[row.role][row.screen] = [];
+
+            if (row.item) {
+                data[row.role][row.screen].push(row.item);
+            }
+        });
+
+        loadRoles();
+    });
+}
+
+// 🔵 تحميل الرتب
+function loadRoles() {
+    let select = document.getElementById("roleSelect");
+    select.innerHTML = "";
+
+    Object.keys(data).forEach(role => {
+        let option = document.createElement("option");
+        option.value = role;
+        option.textContent = role;
+        select.appendChild(option);
+    });
+
+    loadData();
+}
+
+// 🔵 عرض البيانات
+function loadData() {
+    let role = document.getElementById("roleSelect").value;
+    let container = document.getElementById("content");
+
+    container.innerHTML = "";
+
+    if (!data[role]) return;
+
+    for (let screen in data[role]) {
+
+        let div = document.createElement("div");
+        div.className = "section";
+
+        div.innerHTML = `
+            <h3>${screen}</h3>
+            <button onclick="addItem('${screen}')">➕ إضافة عنصر</button>
+            <div id="items-${screen}"></div>
+        `;
+
+        container.appendChild(div);
+
+        let itemsDiv = div.querySelector(`#items-${screen}`);
+
+        data[role][screen].forEach((item) => {
+            let span = document.createElement("span");
+            span.className = "item";
+            span.textContent = item;
+            itemsDiv.appendChild(span);
+        });
+    }
+}
+
+// 🔵 إضافة رتبة
+function addRole() {
+    let role = prompt("اسم الرتبة:");
+    if (!role) return;
+
+    sendData(role, "", "");
+}
+
+// 🔵 إضافة شاشة
+function addScreen() {
+    let role = document.getElementById("roleSelect").value;
+    let screen = prompt("اسم الشاشة:");
+    if (!screen) return;
+
+    sendData(role, screen, "");
+}
+
+// 🔵 إضافة عنصر
+function addItem(screen) {
+    let role = document.getElementById("roleSelect").value;
+    let item = prompt("اسم العنصر:");
+    if (!item) return;
+
+    sendData(role, screen, item);
+}
+
+// 🔴 إرسال البيانات
+function sendData(role, screen, item) {
+    fetch(API_URL, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ role, screen, item })
+    })
+    .then(res => res.json())
+    .then(() => {
+        fetchData(); // تحديث تلقائي
+    })
+    .catch(err => {
+        console.error(err);
+        alert("صار خطأ بالاتصال");
+    });
+}
+
+// تشغيل
+fetchData();
+
+</script>
+
+</body>
+</html>
